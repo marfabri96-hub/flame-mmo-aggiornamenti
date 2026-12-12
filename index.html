@@ -1,0 +1,616 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>FLAME MMO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: full-bleed game screen. The Godot canvas fills the whole viewport edge to edge (no side bars), and the start/loading card floats over it until the game runs. Single dark look by choice. */
+:root {
+  --bg: #120d0a;
+  --frame: #1c140f;
+  --veil: rgba(18, 13, 10, 0.88);
+  --ink: #f2e8d5;
+  --muted: #bba98d;
+  --gold: #d8a443;
+  --gold-soft: rgba(216, 164, 67, 0.38);
+  --lacquer: #a8342b;
+  --lacquer-hi: #c4443a;
+  --danger: #ff9b8a;
+  --display: "Zen Antique", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  --body: "Zen Kaku Gothic New", "Hiragino Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--frame);
+}
+
+#canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: var(--veil);
+}
+
+.card {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--gold);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(2rem, 6vw, 3.1rem);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.lede {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.controls {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.controls div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--gold-soft);
+  border-radius: 8px;
+}
+.controls dt {
+  color: var(--gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.controls dd {
+  margin: 4px 0 0;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.zones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.zones li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-soft);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.zones b { color: var(--ink); font-weight: 700; }
+.zones .boss { border-color: var(--lacquer-hi); }
+.zones .boss b { color: var(--danger); }
+
+.start-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.play {
+  appearance: none;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  padding: 12px 34px;
+  background: var(--lacquer);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 1.35rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+.play:hover { background: var(--lacquer-hi); }
+.play:active { transform: translateY(1px); }
+.play:focus-visible, .fs:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.play:disabled { cursor: progress; opacity: 0.6; }
+
+.note {
+  margin: 0;
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.loading { display: flex; flex-direction: column; gap: 8px; }
+[hidden] { display: none !important; }
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-soft);
+  overflow: hidden;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--gold);
+  transition: width 160ms linear;
+}
+#loading-text { font-variant-numeric: tabular-nums; }
+
+.error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--lacquer-hi);
+  border-radius: 8px;
+  color: var(--danger);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.fs {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold-soft);
+  border-radius: 8px;
+  background: var(--veil);
+  color: var(--ink);
+  cursor: pointer;
+}
+.fs svg { width: 18px; height: 18px; }
+
+/* Campo del nome (v97): un vero <input> sopra il campo disegnato da Godot, così sul telefono si apre la
+   tastiera. Il gioco ne decide posizione e grandezza (window.flameNameField). 16px: iOS non ingrandisce. */
+.name-field {
+  position: absolute;
+  display: none;
+  box-sizing: border-box;
+  z-index: 5;
+  margin: 0;
+  padding: 0 14px;
+  font: 700 16px var(--body);
+  color: #3d2610;
+  /* v387: trasparente: sotto si vede il campo di pergamena disegnato dal gioco */
+  background: transparent;
+  border: none;
+  border-radius: 2px;
+  outline: none;
+}
+.name-field:focus { box-shadow: none; }
+.name-field::placeholder { color: #5c4526; }
+.name-field.editing { background: #c9b48c; border: 2px solid #7c5214; color: #3d2610; }
+.name-field.editing::placeholder { color: #6e5534; }
+/* Mentre si scrive (v98): il campo sale in alto, sopra la tastiera del telefono, e il gioco dietro resta fermo
+   (niente ridimensionamento del canvas = niente fotogrammi neri). */
+.frame.typing .fs { display: none; }
+.name-field.editing {
+  position: fixed;
+  left: 50% !important;
+  transform: translateX(-50%);
+  width: min(360px, 88vw) !important;
+  height: 44px !important;
+  z-index: 20;
+  box-shadow: 0 0 0 3px rgba(232, 187, 74, 0.6), 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+@media (max-height: 520px) {
+  .overlay { place-items: start center; padding: 14px; }
+  .card { gap: 10px; }
+  h1 { font-size: 1.9rem; }
+  .lede { font-size: 0.9rem; line-height: 1.45; }
+  .controls div { padding: 7px 10px; }
+  .controls dd { font-size: 0.85rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play, .bar span { transition: none; }
+}
+</style>
+
+<div class="app">
+  <main class="frame" id="frame">
+    <canvas id="canvas" tabindex="0" aria-label="Schermo di gioco"></canvas>
+
+    <section class="overlay" id="overlay" aria-live="polite">
+      <div class="card">
+        <p class="eyebrow">Mondo 420 × 420 · 1000 insetti · Fiamma Lv. 1</p>
+        <h1>FLAME MMO</h1>
+        <div class="start-row" id="start-row">
+          <button id="play" class="play" type="button">Gioca</button>
+          <p class="note">Al primo avvio scarica circa 83 MB. Sul telefono gira lo schermo in orizzontale.</p>
+        </div>
+
+        <div class="loading" id="loading" hidden>
+          <div class="bar" role="progressbar" aria-label="Caricamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar">
+            <span id="bar-fill"></span>
+          </div>
+          <p class="note" id="loading-text">Caricamento del motore…</p>
+        </div>
+
+        <p class="error" id="error" hidden></p>
+
+        <p class="lede">Scrivi il nome e scegli la classe: Guerriero (spada e scudo), Mago (bastone e fiamme) o Arciere (arco e frecce); nella schermata delle classi trovi tutte le abilità spiegate. Sei una fiamma con la sua arma accanto: parti dal villaggio al centro della valle. Più ti allontani, più gli insetti sono forti, fino alla Regina Mantide. Le strade portano ai castelli delle altre regioni.</p>
+
+        <dl class="controls">
+          <div>
+            <dt>Muoverti</dt>
+            <dd>Joystick a sinistra, oppure WASD e frecce</dd>
+          </div>
+          <div>
+            <dt>Attaccare</dt>
+            <dd>Pulsante spada a destra, oppure Spazio. Tienilo premuto per la combo: colpo, affondo, fendente. Skill: Tornado (vortice di fuoco, 1 / Q), Terremoto (colonne di fuoco, 2 / E) e Lancio della Spada (spada infuocata, 3 / R: stordisce quasi 2 s). Scatto in avanti di 3 caselle che lascia una scia di fiamme (tasto con la freccia, oppure Shift / X). Pozioni rapide: Cura (4 / F) e Mana (5 / G). Al villaggio c'è un manichino per provare i danni, il Mercante di Corone vende l'Aureola Dorata e il Mercante di Armi anche lo Scudo del Corvo e le Ali di Cuoio. Nello zaino tieni premuto un oggetto per spostarlo. Mirino (bordo destro a metà schermo, oppure Tab / T): sceglie il nemico più vicino, ripremendo passa ai più lontani. Nella valle vivono 6 CAPI degli insetti, 4 volte più grandi: prima di ogni attacco il terreno diventa rosso, esci dalla zona per schivarlo; i capi formica lasciano la Zampa di Formica (serve per la Spada di legno +6). Forzieri del tesoro in ogni bioma: colpiscili per far uscire le orde (100 mostri); la freccia arancione sulla minimappa porta al più vicino. Le Gemme Skills che escono dai forzieri (usale dallo zaino, una alla volta, 30% di riuscita) fanno salire le skill fino al livello 20. Dai forzieri escono anche la Pergamena Bonus (aggiunge un bonus a un'arma, scudo, ali o corona) e il Cambia Bonus (li rigira): USA sulla pergamena, poi tocca l'oggetto. Tocca il riquadro della fiamma in alto a sinistra (o C) per distribuire i punti status e vedere le skill. Sull'isola nella baia a sud della valle ti aspetta la Regina Formica (Lv 60, teschio rosso sulla minimappa): quando il terreno diventa rosso hai solo 2 secondi per uscirne (1,5 quando è ferita). Tocca la minimappa per il mondo intero</dd>
+          </div>
+        </dl>
+
+        <ul class="zones" aria-label="Zone di caccia">
+          <li><b>Lv 1–4</b> attorno al villaggio</li>
+          <li><b>Lv 5–9</b> poco più fuori</li>
+          <li><b>Lv 10–14</b> metà valle</li>
+          <li><b>Lv 15–19</b> bordi della valle</li>
+          <li class="boss"><b>Lv 20</b> Regina Mantide, verso la neve</li>
+          <li class="boss"><b>Lv 20–60</b> Zona Oscurità a nord-est</li>
+          <li class="boss"><b>Lv 60–70</b> mostri del ghiaccio nella neve</li>
+          <li class="boss"><b>Lv 90–100</b> mostri di lava nel vulcano</li>
+          <li><b>Esplora</b> neve, vulcano, deserto, palude, autunno, isola</li>
+        </ul>
+
+      </div>
+    </section>
+
+    <input id="nameField" class="name-field" type="text" maxlength="16" autocomplete="off" autocapitalize="words"
+      spellcheck="false" enterkeyhint="go" placeholder="Scrivi il nome..." aria-label="Nome del guerriero">
+
+    <button id="fullscreen" class="fs" type="button" aria-label="Schermo intero" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>
+      </svg>
+    </button>
+  </main>
+</div>
+
+<script src="game/index.js"></script>
+<script>
+(() => {
+  const WASM_SIZE = 39514754;
+  const PCK_SIZE = 76533484;
+  const PCK_PARTS = 9;
+
+  const frame = document.getElementById('frame');
+  const canvas = document.getElementById('canvas');
+  const overlay = document.getElementById('overlay');
+  const playButton = document.getElementById('play');
+  const startRow = document.getElementById('start-row');
+  const loading = document.getElementById('loading');
+  const bar = document.getElementById('bar');
+  const barFill = document.getElementById('bar-fill');
+  const loadingText = document.getElementById('loading-text');
+  const errorBox = document.getElementById('error');
+  const fullscreenButton = document.getElementById('fullscreen');
+
+  // The engine (.wasm, 39.5 MB) is published gzip-compressed (about 10 MB), and the
+  // game data (.pck) under a .wasm name because artifacts only serve web file types.
+  // Intercept both downloads: decompress the engine while it streams in.
+  const nativeFetch = window.fetch.bind(window);
+  async function fetchCompressedWasm(url, init) {
+    const response = await nativeFetch(url, init);
+    if (!response.ok) {
+      throw new Error(`Download del motore non riuscito (${response.status}).`);
+    }
+    const reader = response.body.getReader();
+    const first = await reader.read();
+    const head = first.value || new Uint8Array(0);
+    const stream = new ReadableStream({
+      start(controller) {
+        if (head.length) controller.enqueue(head);
+        if (first.done) controller.close();
+      },
+      async pull(controller) {
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else controller.enqueue(value);
+      },
+      cancel(reason) { reader.cancel(reason); },
+    });
+    // The host may already have decoded the gzip layer: check the magic bytes.
+    const isGzip = head[0] === 0x1f && head[1] === 0x8b;
+    if (isGzip && typeof DecompressionStream === 'undefined') {
+      throw new Error('Questo browser non sa decomprimere il motore. Aggiorna il browser o l\'app e riprova.');
+    }
+    const body = isGzip ? stream.pipeThrough(new DecompressionStream('gzip')) : stream;
+    return new Response(body, { headers: { 'Content-Type': 'application/wasm' } });
+  }
+  window.fetch = function (input, init) {
+    const url = typeof input === 'string' ? input : (input instanceof URL ? input.href : input.url);
+    if (/game\/index\.wasm(\?|$)/.test(url)) {
+      return fetchCompressedWasm(url.replace('game/index.wasm', 'game/godot-engine-gz.wasm'), init);
+    }
+    if (/game\/index\.pck(\?|$)/.test(url)) {
+      // il pacchetto è diviso in parti (limite di dimensione per file): le parti arrivano in
+      // sequenza come un unico flusso, così la barra dei MB avanza durante tutto il download
+      let part = 0;
+      let reader = null;
+      const stream = new ReadableStream({
+        async pull(controller) {
+          for (;;) {
+            if (!reader) {
+              if (part >= PCK_PARTS) { controller.close(); return; }
+              const r = await nativeFetch(url.replace('game/index.pck', 'game/game-data-pck-' + part + '.wasm'), init);
+              if (!r.ok) { controller.error(new Error('Download dei dati del gioco non riuscito (' + r.status + ').')); return; }
+              reader = r.body.getReader();
+              part++;
+            }
+            const { done, value } = await reader.read();
+            if (done) { reader = null; continue; }
+            controller.enqueue(value);
+            return;
+          }
+        },
+      });
+      return Promise.resolve(new Response(stream, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } }));
+    }
+    return nativeFetch(input, init);
+  };
+
+  // Canvas size follows the frame. Pixel ratio capped at 2: sharper is not visible
+  // on a 640x360 pixel-art game and costs battery.
+  // Tastiera del telefono aperta sul campo del nome (v98): la pagina si accorcia, ma il canvas resta della sua
+  // grandezza (ridimensionarlo lo svuota: fotogrammi neri) e la pagina non scorre.
+  let frozen = null;
+  function fitCanvas() {
+    if (frozen) return;
+    // v182: al massimo ~1280 pixel di larghezza: il gioco nasce a 640x360 (pixel art), oltre non si vede di più ma
+    // la scheda grafica del telefono deve colorare fino a 4 volte i pixel (era densità piena, fino a 3x: lag)
+    const ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 3, 1280 / Math.max(1, frame.clientWidth)));
+    const width = Math.max(1, Math.round(frame.clientWidth * ratio));
+    const height = Math.max(1, Math.round(frame.clientHeight * ratio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+  }
+  new ResizeObserver(fitCanvas).observe(frame);
+  fitCanvas();
+
+  // Campo del nome della schermata iniziale (v97). Godot (StartScreen) lo mette sopra il suo campo, in pixel
+  // della finestra del gioco, e a ogni fotogramma ne legge il testo; Invio = GIOCA.
+  const nameField = document.getElementById('nameField');
+  let nameSubmitted = false;
+  let lastShow = null;
+  let unfreezeTimer = 0;
+  function freeze() {
+    clearTimeout(unfreezeTimer);
+    if (frozen) return;
+    frozen = { w: frame.clientWidth, h: frame.clientHeight };
+    canvas.style.width = frozen.w + 'px';
+    canvas.style.height = frozen.h + 'px';
+  }
+  function unfreeze() {
+    frozen = null;
+    canvas.style.width = '';
+    canvas.style.height = '';
+    fitCanvas();
+  }
+  function placeEditing() {
+    // in cima alla parte di pagina che resta visibile sopra la tastiera
+    const top = (window.visualViewport ? window.visualViewport.offsetTop : 0) + 10;
+    nameField.style.top = top + 'px';
+  }
+  function noScroll() {
+    if (frame.scrollTop || frame.scrollLeft) { frame.scrollTop = 0; frame.scrollLeft = 0; }
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  }
+  frame.addEventListener('scroll', noScroll);
+  window.addEventListener('scroll', noScroll);
+  nameField.addEventListener('focus', () => {
+    freeze();
+    nameField.classList.add('editing');
+    frame.classList.add('typing');
+    placeEditing();
+    noScroll();
+  });
+  nameField.addEventListener('blur', () => {
+    nameField.classList.remove('editing');
+    frame.classList.remove('typing');
+    if (lastShow) window.flameNameField.show(...lastShow);
+    // la tastiera si chiude con un'animazione: il canvas torna alla sua misura dopo
+    unfreezeTimer = setTimeout(unfreeze, 450);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => { if (nameField.classList.contains('editing')) placeEditing(); noScroll(); });
+    window.visualViewport.addEventListener('scroll', () => { if (nameField.classList.contains('editing')) placeEditing(); });
+  }
+  window.flameNameField = {
+    show(x, y, w, h, winW) {
+      lastShow = [x, y, w, h, winW];
+      if (nameField.classList.contains('editing')) return;
+      const k = (frozen ? frozen.w : frame.clientWidth) / Math.max(1, winW);
+      nameField.style.left = (x * k) + 'px';
+      nameField.style.top = (y * k) + 'px';
+      nameField.style.width = (w * k) + 'px';
+      nameField.style.height = (h * k) + 'px';
+      nameField.style.display = 'block';
+    },
+    hide() {
+      nameField.style.display = 'none';
+      nameField.blur();
+      canvas.focus();
+    },
+    poll() {
+      const submitted = nameSubmitted;
+      nameSubmitted = false;
+      return JSON.stringify({ v: nameField.value, s: submitted });
+    },
+  };
+  // i tasti scritti nel campo non arrivano al gioco (WASD, spazio...)
+  for (const type of ['keydown', 'keyup', 'keypress']) {
+    nameField.addEventListener(type, (e) => {
+      e.stopPropagation();
+      if (type === 'keydown' && e.key === 'Enter') {
+        e.preventDefault();
+        nameSubmitted = true;
+        nameField.blur();
+      }
+    });
+  }
+
+  function showError(message) {
+    loading.hidden = true;
+    startRow.hidden = false;
+    playButton.disabled = false;
+    playButton.textContent = 'Riprova';
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+  }
+
+  function describeError(err) {
+    const text = String(err && err.message ? err.message : err);
+    if (/WebAssembly|wasm|unsafe-eval|CompileError/i.test(text)) {
+      return 'Questo visualizzatore non permette di avviare il motore del gioco (WebAssembly).\n'
+        + 'Apri il progetto in Godot dallo zip e premi Play.\n\nDettagli: ' + text;
+    }
+    return 'Il gioco non è partito.\nDettagli: ' + text;
+  }
+
+  function formatMb(bytes) {
+    return (bytes / 1048576).toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+
+  let started = false;
+  let engineCreated = false;
+  function start() {
+    if (started) return;
+    // The engine caches a failed download: a clean retry needs a fresh page.
+    if (engineCreated) {
+      window.location.reload();
+      return;
+    }
+    errorBox.hidden = true;
+
+    if (typeof Engine === 'undefined') {
+      showError('Il file del motore (game/index.js) non è stato caricato.');
+      return;
+    }
+    const missing = Engine.getMissingFeatures({ threads: false });
+    if (missing.length) {
+      showError('Al browser mancano queste funzioni:\n' + missing.join('\n'));
+      return;
+    }
+
+    started = true;
+    engineCreated = true;
+    playButton.disabled = true;
+    startRow.hidden = true;
+    loading.hidden = false;
+
+    const engine = new Engine({
+      canvas,
+      executable: 'game/index',
+      mainPack: 'game/index.pck',
+      canvasResizePolicy: 0,
+      focusCanvas: true,
+      experimentalVK: false,
+      gdextensionLibs: [],
+      fileSizes: { 'game/index.wasm': WASM_SIZE, 'game/index.pck': PCK_SIZE },
+      // The game has no sound yet: skip the audio driver entirely.
+      args: ['--audio-driver', 'Dummy'],
+    });
+
+    engine.startGame({
+      onProgress(current, total) {
+        if (current > 0 && total > 0) {
+          const percent = Math.min(100, Math.round((current / total) * 100));
+          barFill.style.width = percent + '%';
+          bar.setAttribute('aria-valuenow', String(percent));
+          loadingText.textContent = `Caricamento del motore… ${formatMb(current)} / ${formatMb(total)} MB`;
+        }
+      },
+    }).then(() => {
+      overlay.remove();
+      canvas.focus();
+      if (document.fullscreenEnabled) fullscreenButton.hidden = false;
+    }, (err) => {
+      console.error(err);
+      started = false;
+      showError(describeError(err));
+    });
+  }
+
+  playButton.addEventListener('click', start);
+
+  fullscreenButton.addEventListener('click', () => {
+    const request = document.fullscreenElement
+      ? document.exitFullscreen()
+      : frame.requestFullscreen();
+    Promise.resolve(request).catch(() => { fullscreenButton.hidden = true; });
+    canvas.focus();
+  });
+})();
+</script>
+
+</body></html>
