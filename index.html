@@ -1,0 +1,970 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>FLAME MMO</title>
+<link rel="icon" href="/img/icona.png">
+<!-- v597: gioco aggiunto alla schermata Home del telefono: si apre senza le barre del browser -->
+<link rel="manifest" href="/gioca.json">
+<link rel="apple-touch-icon" href="/img/icona_180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FLAME MMO">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+@font-face { font-family: Pixelify; src: url(/font/pixelify.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Rubik; src: url(/font/rubik.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+/* Layout: full-bleed game screen. The Godot canvas fills the whole viewport edge to edge (no side bars), and the start/loading card floats over it until the game runs. Single dark look by choice. */
+:root {
+  --bg: #120d0a;
+  --frame: #1c140f;
+  --veil: rgba(18, 13, 10, 0.88);
+  --ink: #f2e8d5;
+  --muted: #bba98d;
+  --gold: #d8a443;
+  --gold-soft: rgba(216, 164, 67, 0.38);
+  --lacquer: #a8342b;
+  --lacquer-hi: #c4443a;
+  --danger: #ff9b8a;
+  --display: Pixelify, system-ui, sans-serif;
+  --body: Rubik, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--frame);
+}
+
+#canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  padding: 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: linear-gradient(#120d0acc, #120d0af2), url(/img/villaggio.webp) 4% 85% / auto 230%, var(--bg);
+}
+
+.card {
+  width: min(460px, 100%);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+
+h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(2rem, 6vw, 3.1rem);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+h1 img { width: min(330px, 60vw); height: auto; max-height: 45vh; object-fit: contain; }
+
+
+
+.start-row {
+  justify-content: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.play {
+  appearance: none;
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  padding: 12px 34px;
+  background: var(--lacquer);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 1.35rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+.play:hover { background: var(--lacquer-hi); }
+.play:active { transform: translateY(1px); }
+.play:focus-visible, .fs:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.play:disabled { cursor: progress; opacity: 0.6; }
+
+.note {
+  margin: 0;
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.loading { display: flex; flex-direction: column; gap: 8px; }
+.loading .note { flex: none; }
+[hidden] { display: none !important; }
+.bar {
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-soft);
+  overflow: hidden;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--gold);
+  transition: width 160ms linear;
+}
+#loading-text { font-variant-numeric: tabular-nums; }
+
+.error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--lacquer-hi);
+  border-radius: 8px;
+  color: var(--danger);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+/* v588: telefono in verticale: tutta la pagina ruotata, il gioco è sempre in orizzontale (misure da adatta()) */
+body.ruota .app {
+  position: fixed;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.fs {
+  position: absolute;
+  bottom: 17vh;       /* v593: si vede solo sul PC, dove in basso a sinistra c'è la chat: sta appena sopra */
+  left: 8px;          /* v588: era in mezzo, sopra ai tasti del gioco (ACCETTO) */
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold-soft);
+  border-radius: 8px;
+  background: var(--veil);
+  color: var(--ink);
+  cursor: pointer;
+}
+.fs svg { width: 18px; height: 18px; }
+
+.google {
+  width: min(420px, 92vw);
+  margin: auto;
+  padding: 22px;
+  border: 3px solid #a87a4a;
+  border-radius: 8px;
+  background: linear-gradient(#3e2b1f, #2c1d14);
+  color: var(--ink);
+  text-align: center;
+  line-height: 1.5;
+}
+/* v597: telefono in verticale con la pagina ruotata: anche le finestre girano, come il gioco */
+body.ruota .google { width: min(480px, 88vh); max-width: none; max-height: 94vw; box-sizing: border-box; overflow: auto; transform: rotate(90deg); position: fixed; inset: 50% auto auto 50%; margin: 0; translate: -50% -50%; }
+.gira { position: fixed; z-index: 20; margin: 0; padding: 8px 12px; box-sizing: border-box; transform: rotate(-90deg); transform-origin: 0 0; background: var(--veil); border-radius: 6px; font-size: 0.85rem; line-height: 1.4; text-align: center; }
+.guida { padding: 16px 22px; }
+.guida ol { margin: 0 0 10px; padding-left: 22px; text-align: left; }
+.guida li { margin: 4px 0; }
+.guida svg { width: 18px; height: 18px; vertical-align: -3px; }
+.guida p { font-size: 0.85rem; color: var(--muted); margin: 0 0 12px; }
+.intero { font-size: 1rem; padding: 9px 20px; background: #274a63; align-self: center; }
+.google::backdrop { background: rgba(0, 0, 0, 0.65); }
+.google h2 { margin: 0 0 10px; color: var(--gold); font-size: 1.4rem; }
+.google p { margin: 0 0 16px; }
+.google .play { font-size: 1rem; padding: 9px 24px; }
+#google-tasto { min-height: 44px; margin-bottom: 14px; display: flex; justify-content: center; color-scheme: light; }
+
+/* Campo del nome (v97): un vero <input> sopra il campo disegnato da Godot, così sul telefono si apre la
+   tastiera. Il gioco ne decide posizione e grandezza (window.flameNameField). 16px: iOS non ingrandisce. */
+.name-field {
+  position: absolute;
+  display: none;
+  box-sizing: border-box;
+  z-index: 5;
+  margin: 0;
+  padding: 0 14px;
+  font: 700 16px var(--body);
+  color: #3d2610;
+  /* v387: trasparente: sotto si vede il campo di pergamena disegnato dal gioco */
+  background: transparent;
+  border: none;
+  border-radius: 2px;
+  outline: none;
+}
+.name-field:focus { box-shadow: none; }
+.name-field::placeholder { color: #5c4526; }
+.name-field.editing { background: #c9b48c; border: 2px solid #7c5214; color: #3d2610; }
+.name-field.editing::placeholder { color: #6e5534; }
+/* Mentre si scrive (v98): il campo sale in alto, sopra la tastiera del telefono, e il gioco dietro resta fermo
+   (niente ridimensionamento del canvas = niente fotogrammi neri). */
+.frame.typing .fs { display: none; }
+.name-field.editing {
+  position: fixed;
+  left: 50% !important;
+  transform: translateX(-50%);
+  width: min(360px, 88vw) !important;
+  height: 44px !important;
+  z-index: 20;
+  box-shadow: 0 0 0 3px rgba(232, 187, 74, 0.6), 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+
+@media (max-height: 520px) {
+  .overlay { place-items: center; padding: 14px; }
+  .card { gap: 10px; }
+  h1 { font-size: 1.9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play, .bar span { transition: none; }
+}
+</style>
+
+<div class="app">
+  <main class="frame" id="frame">
+    <canvas id="canvas" tabindex="0" aria-label="Schermo di gioco"></canvas>
+
+    <section class="overlay" id="overlay" aria-live="polite">
+      <!-- sito flamemmorpg.com: il gioco parte da solo (il tasto PLAY è già stato premuto nella pagina) -->
+      <div class="card">
+        <h1><img src="/img/logo.webp" alt="FLAME MMORPG" width="494" height="302" onerror="this.replaceWith(this.alt)"></h1>
+        <div class="loading" id="loading" hidden>
+          <div class="bar" role="progressbar" aria-label="Caricamento" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar">
+            <span id="bar-fill"></span>
+          </div>
+          <p class="note" id="loading-text"></p>
+          <p class="note" id="prima"></p>
+          <p class="note" id="spia"></p>
+          <button id="intero" class="play intero" type="button" hidden></button>
+        </div>
+        <p class="error" id="error" hidden></p>
+        <div class="start-row" id="start-row" hidden>
+          <button id="play" class="play" type="button">PLAY</button>
+        </div>
+        <p class="note" id="riga"></p>
+      </div>
+    </section>
+
+    <input id="nameField" class="name-field" type="text" maxlength="16" autocomplete="off" autocapitalize="words"
+      spellcheck="false" enterkeyhint="go" placeholder="Scrivi il nome..." aria-label="Nome del guerriero">
+
+    <dialog id="google" class="google" aria-labelledby="google-titolo">
+      <h2 id="google-titolo"></h2>
+      <p id="google-testo"></p>
+      <div id="google-tasto"></div>
+      <button id="google-chiudi" class="play" type="button"></button>
+    </dialog>
+
+    <p id="gira" class="gira" hidden></p>
+    <!-- v597: iPhone: come avere lo schermo intero -->
+    <dialog id="guida" class="google guida" aria-labelledby="guida-titolo">
+      <h2 id="guida-titolo"></h2>
+      <ol><li id="guida-1"></li><li id="guida-2"></li><li id="guida-3"></li></ol>
+      <p id="guida-nota"></p>
+      <button id="guida-chiudi" class="play" type="button"></button>
+    </dialog>
+
+    <button id="fullscreen" class="fs" type="button" aria-label="Schermo intero" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path>
+      </svg>
+    </button>
+  </main>
+</div>
+
+<script src="game/index.js?v=91771624"></script>
+<script>
+(() => {
+  const WASM_SIZE = 39514754;
+  const PCK_SIZE = 91771624;
+  const PCK_PARTS = 10;
+  const PCK_PARTE = 10000000;
+  const GZ_SIZE = 10084287;
+
+  // lingua scelta nel sito (sito.js), altrimenti quella del browser
+  const TESTI = {
+    it: ['Caricamento…', 'La prima volta sono circa ~MB MB. ', 'Riprova', 'Avvio del gioco…', 'La connessione si è interrotta. Controlla la rete e tocca Riprova: il caricamento riparte da dove era arrivato.', 'L\'ultima volta si è fermato al passaggio', 'La memoria del telefono è finita. Chiudi le altre schede e tocca Riprova.'],
+    en: ['Loading…', 'The first time it loads about ~MB MB. ', 'Try again', 'Starting the game…', 'The connection dropped. Check your network and tap Try again: loading resumes where it stopped.', 'Last time it stopped at step', 'Your device ran out of memory. Close other tabs and tap Try again.'],
+    fr: ['Chargement…', 'La première fois, environ ~MB Mo. ', 'Réessayer', 'Démarrage du jeu…', 'La connexion a été coupée. Vérifie ton réseau et touche Réessayer : le chargement reprend où il s\'était arrêté.', 'La dernière fois, arrêt à l\'étape', 'La mémoire du téléphone est pleine. Ferme les autres onglets et touche Réessayer.'],
+    es: ['Cargando…', 'La primera vez son unos ~MB MB. ', 'Reintentar', 'Iniciando el juego…', 'Se ha cortado la conexión. Revisa la red y toca Reintentar: la carga sigue desde donde estaba.', 'La última vez se detuvo en el paso', 'El móvil se ha quedado sin memoria. Cierra las otras pestañas y toca Reintentar.'],
+  };
+  let lingua = '';
+  try { lingua = localStorage.getItem('sito_lingua') || ''; } catch (e) { /* memoria del browser chiusa */ }
+  lingua = lingua || (navigator.language || 'it').slice(0, 2);
+  const L = TESTI[lingua] || TESTI.en;
+
+  // v571: ACCEDI CON GOOGLE nel browser (components/accesso_google.gd). Il file di Google si carica solo quando il giocatore
+  // tocca il tasto. Solo su flamemmorpg.com: Google accetta solo gli indirizzi autorizzati nel client "FLAME server".
+  const G = {
+    it: ['Accedi con Google', 'Hai già un personaggio sul telefono? Prima collega Google nell\'app: ACCOUNT > ACCEDI CON GOOGLE. Poi accedi qui con lo stesso account.', 'Chiudi', 'Google non si è caricato. Controlla la connessione o il blocco delle pubblicità.'],
+    en: ['Sign in with Google', 'Already have a character on your phone? First link Google in the app: ACCOUNT > SIGN IN WITH GOOGLE. Then sign in here with the same account.', 'Close', 'Google did not load. Check your connection or ad blocker.'],
+    fr: ['Se connecter avec Google', 'Tu as déjà un personnage sur ton téléphone ? Lie d\'abord Google dans l\'appli : COMPTE > SE CONNECTER AVEC GOOGLE. Puis connecte-toi ici avec le même compte.', 'Fermer', 'Google ne s\'est pas chargé. Vérifie ta connexion ou ton bloqueur de pub.'],
+    es: ['Acceder con Google', '¿Ya tienes un personaje en el móvil? Primero vincula Google en la app: CUENTA > ACCEDER CON GOOGLE. Después entra aquí con la misma cuenta.', 'Cerrar', 'Google no se ha cargado. Revisa la conexión o el bloqueador de anuncios.'],
+  }[TESTI[lingua] ? lingua : 'en'];
+  if (['flamemmorpg.com', 'localhost'].includes(location.hostname)) {
+    const finestra = document.getElementById('google');
+    const testo = document.getElementById('google-testo');
+    const posto = document.getElementById('google-tasto');
+    const chiudi = document.getElementById('google-chiudi');
+    let risposta = null;
+    let script = null;
+    const fine = (r) => { if (finestra.open) { risposta = r; finestra.close(); } };
+    finestra.addEventListener('cancel', (e) => { e.preventDefault(); fine({ ok: false, errore: 'annullato' }); });
+    chiudi.addEventListener('click', () => fine({ ok: false, errore: 'annullato' }));
+    for (const t of ['keydown', 'keyup', 'keypress']) finestra.addEventListener(t, (e) => e.stopPropagation());
+    document.getElementById('google-titolo').textContent = G[0];
+    chiudi.textContent = G[2];
+    window.flameGoogle = {
+      async apri(cliente) {
+        risposta = null;
+        testo.textContent = G[1];
+        posto.replaceChildren();
+        if (!finestra.open) finestra.showModal();
+        try {
+          script = script || new Promise((ok, no) => {
+            const s = document.createElement('script');
+            s.src = 'https://accounts.google.com/gsi/client';
+            s.onload = ok;
+            s.onerror = no;
+            document.head.append(s);
+          });
+          await script;
+          google.accounts.id.initialize({ client_id: cliente, callback: (r) => fine({ ok: true, token: r.credential }) });
+          google.accounts.id.renderButton(posto, { theme: 'outline', size: 'large', locale: lingua });
+        } catch (e) {
+          script = null;
+          testo.textContent = G[3];
+        }
+      },
+      esito() { const r = risposta; risposta = null; return r ? JSON.stringify(r) : ''; },
+      chiudi() { if (finestra.open) finestra.close(); },
+    };
+  }
+
+  const frame = document.getElementById('frame');
+  const canvas = document.getElementById('canvas');
+  const overlay = document.getElementById('overlay');
+  const playButton = document.getElementById('play');
+  const startRow = document.getElementById('start-row');
+  const loading = document.getElementById('loading');
+  const bar = document.getElementById('bar');
+  const barFill = document.getElementById('bar-fill');
+  const loadingText = document.getElementById('loading-text');
+  const errorBox = document.getElementById('error');
+  const fullscreenButton = document.getElementById('fullscreen');
+  const nameField = document.getElementById('nameField');
+
+  // v590 (su iPhone il caricamento restava fermo a una certa percentuale): il motore di Godot, se la rete cadeva un attimo (Wi-Fi/4G, schermo spento,
+  // altra app aperta), aspettava per sempre. Ora i file li scarica la pagina, un pezzo alla volta: un pezzo interrotto, o che tace per ATTESA, si
+  // riscarica da solo; dopo TENTATIVI compare il tasto Riprova, che riparte dai pezzi già presi. I dati finiscono in un solo blocco di memoria
+  // (prima erano in 2-3 copie: troppo per certi iPhone).
+  const ATTESA = 15000;
+  const TENTATIVI = 7;
+  const attendi = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const presi = { gz: null, pck: null, parti: 0, byte: 0 };
+  let massimo = 0;
+  function avanza(byte) {
+    massimo = Math.max(massimo, Math.min(100, Math.floor(byte / (GZ_SIZE + PCK_SIZE) * 100)));
+    barFill.style.width = massimo + '%';
+    bar.setAttribute('aria-valuenow', String(massimo));
+    loadingText.textContent = `${L[0]} ${massimo}%`;
+  }
+  async function pezzo(nome, grande, dove, fatti) {
+    for (let volta = 1; ; volta++) {
+      const stop = new AbortController();
+      let sveglia = 0;
+      const vivo = () => { clearTimeout(sveglia); sveglia = setTimeout(() => stop.abort(), ATTESA); };
+      try {
+        vivo();
+        const r = await fetch(`game/${nome}?v=${PCK_SIZE}`, { signal: stop.signal, cache: volta > 1 ? 'reload' : 'default' });
+        if (!r.ok) throw new Error(`${nome}: ${r.status}`);
+        const lettore = r.body.getReader();
+        let n = 0;
+        for (;;) {
+          const { done, value } = await lettore.read();
+          if (done) break;
+          vivo();
+          if (n + value.length > dove.length) throw new Error(`${nome}: troppo grande`);
+          dove.set(value, n);
+          n += value.length;
+          avanza(fatti + n);
+        }
+        if (grande && n !== grande) throw new Error(`${nome}: ${n} byte su ${grande}`);
+        return n;
+      } catch (e) {
+        console.warn('pezzo da riscaricare', volta, String(e));
+        if (volta >= TENTATIVI) throw Object.assign(new Error(L[4]), { rete: true });
+        await attendi(Math.min(4000, 500 * volta));
+      } finally {
+        clearTimeout(sveglia);
+      }
+    }
+  }
+  async function scarica() {
+    if (!presi.gz) {
+      // il server può averlo già decompresso: si guarda l'inizio del file, non la grandezza
+      const b = new Uint8Array(WASM_SIZE);
+      const n = await pezzo('godot-engine-gz.wasm', 0, b, 0);
+      if (b[0] === 0x1f && b[1] === 0x8b ? n !== GZ_SIZE : n !== WASM_SIZE) throw Object.assign(new Error(L[4]), { rete: true });
+      presi.gz = n === WASM_SIZE ? b : b.slice(0, n);
+    }
+    presi.pck = presi.pck || new Uint8Array(PCK_SIZE);
+    while (presi.parti < PCK_PARTS) {
+      const da = presi.parti * PCK_PARTE;
+      const grande = Math.min(PCK_PARTE, PCK_SIZE - da);
+      await pezzo(`game-data-pck-${presi.parti}.wasm`, grande, presi.pck.subarray(da, da + grande), GZ_SIZE + da);
+      presi.parti++;
+    }
+  }
+  async function motore() {
+    const b = presi.gz;
+    presi.gz = null;
+    if (b[0] !== 0x1f) return b;
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('Questo browser non sa decomprimere il motore. Aggiorna il browser o l\'app e riprova.');
+    }
+    return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  }
+  // Il motore chiede il suo file con fetch: è già in memoria (lo dà instantiateStreaming, più sotto), qui basta una risposta vuota.
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    const url = typeof input === 'string' ? input : (input instanceof URL ? input.href : input.url);
+    if (/game\/index\.wasm(\?|$)/.test(url)) return Promise.resolve(new Response(new Uint8Array(8)));
+    return nativeFetch(input, init);
+  };
+
+  // Canvas size follows the frame. Pixel ratio capped: sharper is not visible
+  // on a 640x360 pixel-art game and costs battery.
+  // Tastiera del telefono aperta sul campo del nome (v98): la pagina si accorcia, ma il canvas resta della sua
+  // grandezza (ridimensionarlo lo svuota: fotogrammi neri) e la pagina non scorre.
+  let frozen = null;
+  // v599 (richiesta dell'utente: più FPS nel browser): SCHEDA GRAFICA. 1) Il motore disegnava su una copia nascosta dello schermo, la ricopiava su quello vero
+  // e a ogni fotogramma si fermava due volte ad aspettare la scheda grafica (getParameter): si disegna direttamente. 2) I comandi uguali a quello appena
+  // dato (circa la metà) non si ripetono. 3) Sui PC con due schede grafiche si chiede quella veloce. ?gl=0 spegne tutto (per le prove).
+  if (!/[?&]gl=0/.test(location.search)) {
+    const apri = canvas.getContext;
+    canvas.getContext = function (tipo, a) {
+      if (tipo !== 'webgl2' || !a) return apri.call(this, tipo, a);
+      a.renderViaOffscreenBackBuffer = false;
+      a.preserveDrawingBuffer = false;
+      a.powerPreference = 'high-performance';
+      const gl = apri.call(this, tipo, a);
+      if (gl && !gl.flame) { gl.flame = true; senzaRipetere(gl); }
+      return gl;
+    };
+  }
+  function senzaRipetere(gl) {
+    const vero = {};
+    for (const k of ['enableVertexAttribArray', 'disableVertexAttribArray', 'vertexAttribDivisor', 'bindVertexArray', 'deleteVertexArray', 'activeTexture', 'bindTexture',
+      'deleteTexture', 'bindBuffer', 'deleteBuffer', 'useProgram', 'deleteProgram', 'enable', 'disable', 'uniform1ui']) vero[k] = gl[k].bind(gl);
+    // attributi: lo stato è di ogni VAO
+    const nuovoVao = () => ({ acceso: new Int8Array(32).fill(-1), div: new Int32Array(32).fill(-1) });
+    const base = nuovoVao(), vao = new WeakMap();
+    let v = base, qualeVao = null;
+    gl.bindVertexArray = (o) => {
+      vero.bindVertexArray(o);
+      qualeVao = o || null;
+      v = o ? vao.get(o) : base;
+      if (!v) vao.set(o, v = nuovoVao());
+    };
+    gl.deleteVertexArray = (o) => { vero.deleteVertexArray(o); if (o && o === qualeVao) { qualeVao = null; v = base; } };
+    gl.enableVertexAttribArray = (i) => { if (v.acceso[i] !== 1) { v.acceso[i] = 1; vero.enableVertexAttribArray(i); } };
+    gl.disableVertexAttribArray = (i) => { if (v.acceso[i] !== 0) { v.acceso[i] = 0; vero.disableVertexAttribArray(i); } };
+    gl.vertexAttribDivisor = (i, d) => { if (v.div[i] !== d) { v.div[i] = d; vero.vertexAttribDivisor(i, d); } };
+    // texture: una per ogni unità e tipo
+    const unita = [];
+    let u = 0;
+    gl.activeTexture = (n) => { if (n - 33984 !== u) { u = n - 33984; vero.activeTexture(n); } };
+    gl.bindTexture = (tipo, t) => {
+      const m = unita[u] || (unita[u] = new Map());
+      t = t || null;
+      if (m.get(tipo) === t) return;
+      m.set(tipo, t);
+      vero.bindTexture(tipo, t);
+    };
+    gl.deleteTexture = (t) => { vero.deleteTexture(t); for (const m of unita) if (m) for (const [k, x] of m) if (x === t) m.delete(k); };
+    // buffer dei vertici (gli altri tipi passano sempre: quello degli indici appartiene al VAO)
+    let vertici;
+    gl.bindBuffer = (tipo, o) => {
+      if (tipo === 34962) { if (o === vertici) return; vertici = o; }
+      vero.bindBuffer(tipo, o);
+    };
+    gl.deleteBuffer = (o) => { vero.deleteBuffer(o); if (o === vertici) vertici = undefined; };
+    let programma;
+    gl.useProgram = (o) => { if (o !== programma) { programma = o; vero.useProgram(o); } };
+    gl.deleteProgram = (o) => { vero.deleteProgram(o); if (o === programma) programma = undefined; };
+    const caso = new Map();
+    gl.enable = (c) => { if (caso.get(c) !== true) { caso.set(c, true); vero.enable(c); } };
+    gl.disable = (c) => { if (caso.get(c) !== false) { caso.set(c, false); vero.disable(c); } };
+    const valori = new WeakMap();
+    gl.uniform1ui = (l, x) => { if (l) { if (valori.get(l) === x) return; valori.set(l, x); } vero.uniform1ui(l, x); };
+  }
+
+  // v591 (richiesta dell'utente: grafica peggiore nel browser): si parte da 1920 pixel di larghezza (era 1280, ingrandito: sfocato). Se il gioco va
+  // piano si scende di un gradino, e se scendere non serve (conta il processore) si torna su.
+  // v599: la nitidezza si regola PER TUTTA LA PARTITA (prima una volta sola, e chi scendeva restava sfocato per sempre): scende quando il gioco rallenta, risale
+  // quando va bene da un po'; se risalendo rallenta torna giù e aspetta sempre di più. PC con schermo grande: fino a 2560. Molto lento (sotto 35): 1024.
+  const LARGHEZZE = [2560, 1920, 1600, 1280, 1024];
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const MASSIMO = iphone ? 2 : window.matchMedia('(pointer: coarse)').matches ? 1 : 0;          // iPhone: di più non basta la memoria
+  let gradino = Math.max(1, MASSIMO);
+  try { gradino = Math.max(MASSIMO, Math.min(3, Number(localStorage.getItem('flame_nitido2') || gradino))); } catch (e) { /* memoria del browser chiusa */ }
+  function fotogrammi(ms) {
+    return new Promise((ok) => {
+      const t0 = performance.now();
+      let n = 0;
+      const giro = (t) => {
+        n++;
+        if (document.hidden) ok(0);
+        else if (t - t0 >= ms) ok(n * 1000 / (t - t0));
+        else requestAnimationFrame(giro);
+      };
+      requestAnimationFrame(giro);
+    });
+  }
+  // quanti pixel per punto dello schermo, col gradino g
+  const densita = (g) => Math.max(LARGHEZZE[g] < 1280 ? 0.6 : 1, Math.min(window.devicePixelRatio || 1, 3, LARGHEZZE[g] / Math.max(1, frame.clientWidth)));
+  function vai(g) {
+    gradino = g;
+    fitCanvas();
+    try { localStorage.setItem('flame_nitido2', g); } catch (e) { /* idem */ }
+  }
+  async function regola() {
+    await attendi(12000);          // l'avvio è lento per tutti: non conta
+    let bene = 0, inutile = 0, prossima = 45000, sali = 0;
+    for (;;) {
+      const t0 = performance.now(), prima = await fotogrammi(5000), t = performance.now() - t0;
+      if (prima === 0 || frozen) { bene = 0; await attendi(2000); continue; }
+      if (inutile > 0) inutile -= t;
+      bene = prima >= 56 ? bene + t : 0;
+      const giu = gradino + 1;
+      if (prima < 48 && inutile <= 0 && giu < LARGHEZZE.length && (LARGHEZZE[giu] >= 1280 || prima < 35)) {
+        const da = gradino, cambia = densita(giu) < densita(da);
+        vai(giu);
+        if (!cambia) continue;                       // questo schermo è già più piccolo: gradino dopo
+        await attendi(1500);
+        const dopo = await fotogrammi(4000);
+        if (dopo && dopo < prima * 1.1) { vai(da); inutile = 180000; }          // non è la scheda grafica: meglio nitido
+      } else if (bene >= prossima && gradino > MASSIMO) {
+        const da = gradino, cambia = densita(da - 1) > densita(da);
+        vai(da - 1);
+        bene = 0;
+        if (!cambia) { gradino = da; prossima = Infinity; continue; }
+        await attendi(1500);
+        const dopo = await fotogrammi(5000);
+        if (dopo && dopo < 54) { vai(da); sali++; prossima = 45000 * Math.pow(3, sali); }
+      }
+    }
+  }
+  function fitCanvas() {
+    if (frozen) return;
+    // v182: un massimo ci vuole: a densità piena (3x) la scheda grafica del telefono non ce la fa. v591: lo decide regola()
+    const ratio = densita(gradino);
+    const width = Math.max(1, Math.round(frame.clientWidth * ratio));
+    const height = Math.max(1, Math.round(frame.clientHeight * ratio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+  }
+  // v588 (richiesta dell'utente): SUL TELEFONO SEMPRE IN ORIZZONTALE. 1) Al tocco: schermo intero e blocco in orizzontale (Android). 2) Dove non si può
+  // (iPhone, rotazione bloccata) e lo schermo è in verticale, si ruota la pagina: classe "ruota". I tocchi li raddrizza flamePos, chiamata dal motore
+  // (GodotInput.computePosition in game/index.js: la aggiunge tools/web/publish_web.sh).
+  const telefono = window.matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window;
+  window.flameTelefono = telefono;          // v597: components/campi_web.gd
+  // v597: bordi che il telefono copre (fotocamera, orologio, riga in basso) quando il gioco occupa tutto lo schermo
+  const sonda = document.createElement('div');
+  sonda.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+  document.body.append(sonda);
+  const bordo = (lato) => parseFloat(getComputedStyle(sonda)['padding' + lato]) || 0;
+  const app = document.querySelector('.app');
+  let ruotato = false;
+  function adatta() {
+    if (frozen) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    ruotato = telefono && h > w;
+    document.body.classList.toggle('ruota', ruotato);
+    // in verticale la fotocamera sta a sinistra del gioco; in orizzontale dalla parte che dice window.orientation
+    const su = bordo('Top'), giu = Math.min(bordo('Bottom'), 16);
+    app.style.top = ruotato ? su + 'px' : '';
+    app.style.width = ruotato ? (h - su - giu) + 'px' : '';
+    app.style.height = ruotato ? w + 'px' : '';
+    app.style.paddingLeft = telefono && !ruotato && window.orientation === 90 ? bordo('Left') + 'px' : '';
+    app.style.paddingRight = telefono && !ruotato && window.orientation === -90 ? bordo('Right') + 'px' : '';
+    fitCanvas();
+  }
+  window.flamePos = (evt, rect) => ruotato
+    ? [(evt.clientY - rect.top) * canvas.width / rect.height, (rect.right - evt.clientX) * canvas.height / rect.width]
+    : null;
+  window.addEventListener('resize', adatta);
+  window.addEventListener('orientationchange', () => {
+    if (nameField.classList.contains('editing')) nameField.blur();          // v597: telefono girato mentre si scrive: la tastiera si riapre nel verso giusto
+    setTimeout(adatta, 300);
+  });
+  document.addEventListener('fullscreenchange', () => setTimeout(adatta, 100));
+  adatta();
+  for (const ms of [300, 1500]) setTimeout(adatta, ms);          // aperto dall'icona, iPhone dà le misure giuste un attimo dopo
+
+  // v598 (il fratello dell'utente: pagina ricaricata da Safari, account perso): seconda copia del codice del dispositivo e della sessione
+  // (components/memoria_web.gd). La memoria del motore (IndexedDB) si scrive con calma e su iPhone a volte non si apre; questa è immediata.
+  window.flameMemoria = {
+    leggi(k) { try { return localStorage.getItem('flame_m_' + k) || ''; } catch (e) { return ''; } },
+    scrivi(k, v) { try { v ? localStorage.setItem('flame_m_' + k, v) : localStorage.removeItem('flame_m_' + k); } catch (e) { /* memoria del browser chiusa */ } },
+  };
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // v597 (richiesta dell'utente): SCHERMO INTERO SU IPHONE. Safari non lo permette ai siti: solo il gioco aggiunto alla schermata Home si apre
+  // senza barre. Tasto (caricamento, schermata iniziale, Impostazioni: components/schermo_web.gd) -> guida. L'icona ha una memoria sua: il codice
+  // del dispositivo passa con un cookie di un giorno (iOS copia i cookie nell'icona), così si ritrova lo stesso personaggio.
+  const S = {
+    it: ['Schermo intero', 'Tocca <b>Condividi</b> ~ nella barra di Safari (se non lo vedi, prima tocca <b>•••</b>).', 'Scorri e tocca <b>Aggiungi alla schermata Home</b>, poi <b>Aggiungi</b>.', 'Apri <b>FLAME MMO</b> dalla nuova icona: si gioca senza barre.', 'Dall\'icona il gioco si carica di nuovo la prima volta. Se non trovi il personaggio: qui tocca ACCOUNT e collega un\'email, poi dall\'icona ENTRA CON EMAIL.', 'Ho capito'],
+    en: ['Full screen', 'Tap <b>Share</b> ~ in the Safari bar (if you don\'t see it, tap <b>•••</b> first).', 'Scroll and tap <b>Add to Home Screen</b>, then <b>Add</b>.', 'Open <b>FLAME MMO</b> from the new icon: no more bars.', 'The first time you open the icon, the game loads again. If you can\'t find your character: tap ACCOUNT here and link an email, then LOG IN WITH EMAIL from the icon.', 'Got it'],
+    fr: ['Plein écran', 'Touche <b>Partager</b> ~ dans la barre de Safari (si tu ne le vois pas, touche d\'abord <b>•••</b>).', 'Fais défiler et touche <b>Sur l\'écran d\'accueil</b>, puis <b>Ajouter</b>.', 'Ouvre <b>FLAME MMO</b> depuis la nouvelle icône : plus de barres.', 'La première fois, le jeu se recharge depuis l\'icône. Si tu ne trouves pas ton personnage : ici, touche COMPTE et lie un e-mail, puis connecte-toi avec cet e-mail depuis l\'icône.', 'Compris'],
+    es: ['Pantalla completa', 'Toca <b>Compartir</b> ~ en la barra de Safari (si no lo ves, toca antes <b>•••</b>).', 'Baja y toca <b>Añadir a pantalla de inicio</b> y luego <b>Añadir</b>.', 'Abre <b>FLAME MMO</b> desde el nuevo icono: sin barras.', 'La primera vez el juego se carga de nuevo desde el icono. Si no encuentras tu personaje: aquí toca CUENTA y vincula un correo, y luego entra con ese correo desde el icono.', 'Entendido'],
+  }[TESTI[lingua] ? lingua : 'en'];
+  document.getElementById('gira').textContent = { it: 'Per la tastiera in orizzontale: spegni il blocco rotazione e gira il telefono.', en: 'For a sideways keyboard: turn off rotation lock and turn your phone.', fr: 'Pour un clavier à l\'horizontale : désactive le verrouillage de la rotation et tourne ton téléphone.', es: 'Para el teclado en horizontal: quita el bloqueo de rotación y gira el móvil.' }[TESTI[lingua] ? lingua : 'en'];
+  const daIcona = navigator.standalone === true || ['standalone', 'fullscreen'].some((m) => window.matchMedia(`(display-mode: ${m})`).matches);
+  const senzaIntero = /iPhone|iPod/.test(navigator.userAgent) && !document.documentElement.requestFullscreen;
+  const BISCOTTO = 'flame_codice';
+  const biscotto = (v, sec) => { document.cookie = `${BISCOTTO}=${v}; Path=${location.pathname.replace(/[^/]*$/, '')}; Max-Age=${sec}; SameSite=Strict${location.protocol === 'https:' ? '; Secure' : ''}`; };
+  if (daIcona) {
+    window.flamePortato = (document.cookie.match(/(?:^|; )flame_codice=([0-9a-f-]+)/) || [])[1] || '';
+    if (window.flamePortato) biscotto('', 0);
+  } else if (senzaIntero) {
+    const guida = document.getElementById('guida');
+    const CONDIVIDI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg>';
+    document.getElementById('guida-titolo').textContent = S[0];
+    for (const n of [1, 2, 3]) document.getElementById('guida-' + n).innerHTML = S[n].replace('~', CONDIVIDI);
+    document.getElementById('guida-nota').textContent = S[4];
+    const chiudi = document.getElementById('guida-chiudi');
+    chiudi.textContent = S[5];
+    chiudi.addEventListener('click', () => { guida.close(); canvas.focus(); });
+    let codice = '';
+    window.flameSchermo = {
+      codice(c) { codice = c; if (guida.open) biscotto(codice, 86400); },
+      apri() { if (codice) biscotto(codice, 86400); if (!guida.open) guida.showModal(); },
+    };
+    const tasto = document.getElementById('intero');
+    tasto.textContent = S[0];
+    tasto.hidden = false;
+    tasto.addEventListener('click', window.flameSchermo.apri);
+  }
+  window.addEventListener('beforeinstallprompt', (e) => e.preventDefault());          // Android: c'è già l'app del Play Store
+  async function schermoIntero() {
+    const radice = document.documentElement;
+    try {
+      if (!document.fullscreenElement && radice.requestFullscreen) await radice.requestFullscreen({ navigationUI: 'hide' });
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+    } catch (e) { /* non permesso: resta la pagina ruotata */ }
+  }
+  if (telefono) {
+    canvas.addEventListener('touchend', () => {
+      if (!document.fullscreenElement && !nameField.classList.contains('editing')) schermoIntero();
+    });
+  }
+
+  new ResizeObserver(fitCanvas).observe(frame);
+  fitCanvas();
+
+  // Campo del nome della schermata iniziale (v97). Godot (StartScreen) lo mette sopra il suo campo, in pixel
+  // della finestra del gioco, e a ogni fotogramma ne legge il testo; Invio = GIOCA.
+  let nameSubmitted = false;
+  let campoFine = false;
+  let lastShow = null;
+  let unfreezeTimer = 0;
+  function freeze() {
+    clearTimeout(unfreezeTimer);
+    if (frozen) return;
+    frozen = { w: frame.clientWidth, h: frame.clientHeight };
+    canvas.style.width = frozen.w + 'px';
+    canvas.style.height = frozen.h + 'px';
+  }
+  function unfreeze() {
+    frozen = null;
+    canvas.style.width = '';
+    canvas.style.height = '';
+    adatta();
+  }
+  const gira = document.getElementById('gira');
+  function placeEditing() {
+    // in cima alla parte di pagina che resta visibile sopra la tastiera
+    const top = (window.visualViewport ? window.visualViewport.offsetTop : 0) + 10;
+    if (ruotato) {          // v588: pagina ruotata, ma la tastiera del telefono è in verticale: il campo si raddrizza
+      const largo = Math.min(360, window.innerWidth * 0.88);
+      nameField.style.setProperty('left', top + 'px', 'important');
+      nameField.style.setProperty('top', (window.innerWidth + largo) / 2 + 'px');
+      nameField.style.transform = 'rotate(-90deg)';
+      nameField.style.transformOrigin = '0 0';
+      gira.hidden = false;
+      gira.style.left = (top + 52) + 'px';
+      gira.style.top = (window.innerWidth + largo) / 2 + 'px';
+      gira.style.width = largo + 'px';
+      return;
+    }
+    nameField.style.top = top + 'px';
+  }
+  function noScroll() {
+    if (frame.scrollTop || frame.scrollLeft) { frame.scrollTop = 0; frame.scrollLeft = 0; }
+    if (window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  }
+  frame.addEventListener('scroll', noScroll);
+  window.addEventListener('scroll', noScroll);
+  nameField.addEventListener('focus', () => {
+    freeze();
+    nameField.classList.add('editing');
+    frame.classList.add('typing');
+    placeEditing();
+    noScroll();
+  });
+  nameField.addEventListener('blur', () => {
+    nameField.classList.remove('editing');
+    gira.hidden = true;
+    if (telefono) { nameField.style.display = 'none'; campoFine = true; }
+    nameField.style.transform = nameField.style.transformOrigin = '';
+    nameField.style.removeProperty('left');
+    frame.classList.remove('typing');
+    if (lastShow) window.flameNameField.show(...lastShow);
+    // la tastiera si chiude con un'animazione: il canvas torna alla sua misura dopo
+    unfreezeTimer = setTimeout(unfreeze, 450);
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => { if (nameField.classList.contains('editing')) placeEditing(); noScroll(); });
+    window.visualViewport.addEventListener('scroll', () => { if (nameField.classList.contains('editing')) placeEditing(); });
+  }
+  window.flameNameField = {
+    show(x, y, w, h, winW) {
+      lastShow = [x, y, w, h, winW];
+      if (nameField.classList.contains('editing')) return;
+      const k = (frozen ? frozen.w : frame.clientWidth) / Math.max(1, winW);
+      nameField.style.left = (x * k) + 'px';
+      nameField.style.top = (y * k) + 'px';
+      nameField.style.width = (w * k) + 'px';
+      nameField.style.height = (h * k) + 'px';
+      nameField.style.display = 'block';
+    },
+    hide() {
+      nameField.style.display = 'none';
+      nameField.blur();
+      canvas.focus();
+    },
+    poll() {
+      const submitted = nameSubmitted;
+      nameSubmitted = false;
+      return JSON.stringify({ v: nameField.value, s: submitted });
+    },
+  };
+  // v597 (scelta dell'utente: la tastiera normale del telefono): TUTTI I CAMPI DEL GIOCO sul telefono (nome, chat, email, password...). Il gioco dice
+  // dove sono (components/campi_web.gd); al tocco si apre qui il campo vero: iPhone vuole il fuoco dentro il tocco, altrimenti niente tastiera.
+  let campi = [], campo = '', giu = null;
+  const punto = (t) => {
+    const r = canvas.getBoundingClientRect();
+    return ruotato ? [(t.clientY - r.top) / r.height, (r.right - t.clientX) / r.width] : [(t.clientX - r.left) / r.width, (t.clientY - r.top) / r.height];
+  };
+  const sotto = (q) => q && campi.find((c) => q[0] >= c.x && q[0] <= c.x + c.w && q[1] >= c.y && q[1] <= c.y + c.h);
+  function apriCampo(c) {
+    campo = c.id;
+    campoFine = nameSubmitted = false;
+    nameField.type = c.t === 'numeri' ? 'text' : c.t;
+    nameField.inputMode = c.t === 'numeri' ? 'numeric' : c.t === 'email' ? 'email' : 'text';
+    nameField.autocapitalize = c.t === 'text' ? 'sentences' : 'none';
+    nameField.maxLength = c.m > 0 ? c.m : 500;
+    nameField.placeholder = c.p;
+    nameField.setAttribute('aria-label', c.p);
+    nameField.value = c.v;
+    nameField.style.display = 'block';
+    nameField.focus();
+  }
+  window.flameCampi = {
+    lista(l) { campi = l; },
+    poll() {
+      const inv = nameSubmitted;
+      nameSubmitted = false;
+      return JSON.stringify({ id: campo, v: nameField.value, inv, fine: campoFine });
+    },
+    valore(t) { nameField.value = t; },
+    chiudi() { campo = ''; if (document.activeElement === nameField) nameField.blur(); campoFine = false; },
+  };
+  if (telefono) {
+    canvas.addEventListener('touchstart', (e) => { giu = e.touches.length === 1 ? punto(e.touches[0]) : null; }, { capture: true, passive: true });
+    canvas.addEventListener('touchend', (e) => {
+      const c = sotto(giu);
+      giu = null;
+      if (c && c === sotto(punto(e.changedTouches[0])) && !(c.id === campo && document.activeElement === nameField)) apriCampo(c);
+    }, { capture: true });
+  }
+  // i tasti scritti nel campo non arrivano al gioco (WASD, spazio...)
+  for (const type of ['keydown', 'keyup', 'keypress']) {
+    nameField.addEventListener(type, (e) => {
+      e.stopPropagation();
+      if (type === 'keydown' && e.key === 'Enter') {
+        e.preventDefault();
+        nameSubmitted = true;
+        nameField.blur();
+      }
+    });
+  }
+
+  function showError(message) {
+    loading.hidden = true;
+    startRow.hidden = false;
+    playButton.disabled = false;
+    playButton.textContent = L[2];
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+  }
+
+  function describeError(err) {
+    const text = String(err && err.message ? err.message : err);
+    if (/WebAssembly|wasm|unsafe-eval|CompileError/i.test(text)) {
+      return 'Questo browser non riesce ad avviare il motore del gioco. Aggiorna il browser (su iPhone: Impostazioni > Generali > Aggiornamento Software, serve iOS 16.4 o più nuovo).\n\nDettagli: ' + text;
+    }
+    return 'Il gioco non è partito.\nDettagli: ' + text;
+  }
+
+  let started = false;
+  let engineCreated = false;
+  function start() {
+    if (started) return;
+    // The engine caches a failed download: a clean retry needs a fresh page.
+    if (engineCreated) {
+      window.location.reload();
+      return;
+    }
+    errorBox.hidden = true;
+
+    if (typeof Engine === 'undefined') {
+      showError('Il file del motore (game/index.js) non è stato caricato.');
+      return;
+    }
+    const missing = Engine.getMissingFeatures({ threads: false });
+    if (missing.length) {
+      showError('Al browser mancano queste funzioni:\n' + missing.join('\n'));
+      return;
+    }
+
+    started = true;
+    playButton.disabled = true;
+    startRow.hidden = true;
+    loading.hidden = false;
+    avvia().then(() => {
+      overlay.remove();
+      canvas.focus();
+      if (document.fullscreenEnabled && !telefono) fullscreenButton.hidden = false;
+    }, (err) => {
+      console.error(err);
+      started = false;
+      showError(err && err.rete ? err.message : describeError(err));
+    });
+  }
+
+  // v591: spia per iPhone. Safari chiude (o ricarica) la pagina senza dire nulla: il passaggio in corso resta scritto nel browser e al riavvio
+  // compare sotto la barra: 1 download, 2 motore, 3 dati, 4 avvio del gioco, 5 primi secondi di gioco.
+  let fermo = '';
+  // v594: in basso, sempre: versione, passaggio in corso, iOS e browser: una foto dello schermo basta per capire dove si ferma.
+  const VERSIONE = 613;
+  const ios = (navigator.userAgent.match(/OS (\d+)[_.](\d+)/) || navigator.userAgent.match(/Version\/(\d+)\.(\d+)/) || []).slice(1).join('.');
+  const riga = document.getElementById('riga');
+  const mostra = (n) => { if (riga) riga.textContent = `v${VERSIONE} · ${n}/5${ios ? ' · ' + (telefono ? 'iOS ' : 'Safari ') + ios : ''}${fermo ? ' · (' + fermo + '/5)' : ''}`; };
+  const fase = (n) => { if (n) mostra(n); try { n ? localStorage.setItem('flame_fase', n) : localStorage.removeItem('flame_fase'); } catch (e) { /* memoria del browser chiusa */ } };
+  try { fermo = localStorage.getItem('flame_fase') || ''; } catch (e) { /* idem */ }
+  if (fermo) document.getElementById('spia').textContent = `${L[5]} ${fermo}/5`;
+  window.addEventListener('pagehide', () => fase(0));
+
+  async function avvia() {
+    fase(1);
+    await scarica();
+    engineCreated = true;
+    fase(2);
+    loadingText.textContent = L[3];
+    await attendi(50);          // la scritta si vede prima del lavoro pesante
+    const engine = new Engine({
+      canvas,
+      executable: 'game/index',
+      canvasResizePolicy: 0,
+      focusCanvas: true,
+      experimentalVK: false,
+      gdextensionLibs: [],
+    });
+    let codice = await motore();
+    // Godot non guarda gli errori di instantiateStreaming (resterebbe fermo): qui si vedono
+    const rotto = new Promise((ok, no) => {
+      WebAssembly.instantiateStreaming = async (risposta, imports) => {
+        try {
+          const c = codice;
+          codice = null;
+          return await WebAssembly.instantiate(c, imports);
+        } catch (e) { no(e); return new Promise(() => {}); }
+      };
+    });
+    await Promise.race([engine.init('game/index'), rotto]);
+    // copyToFS e non preloadFile: quella usa i dati come nome di file, cioè li trasforma in un testo di 2,6 GB (v590: iPhone chiudeva la pagina)
+    fase(3);
+    engine.copyToFS('game/index.pck', presi.pck.buffer);
+    presi.pck = null;
+    fase(4);
+    // The game has no sound yet: skip the audio driver entirely.
+    await engine.start({ args: ['--main-pack', 'game/index.pck', '--audio-driver', 'Dummy'] });
+    fase(5);
+    regola();
+    setTimeout(() => fase(0), 25000);
+  }
+
+  // v594: il telefono ha tolto la scheda grafica alla pagina (memoria finita): prima restava lo schermo nero senza dire nulla
+  canvas.addEventListener('webglcontextlost', () => {
+    started = false;
+    frame.append(overlay);
+    showError(L[6]);
+  });
+  playButton.addEventListener('click', start);
+  loadingText.textContent = L[0];
+  document.getElementById('prima').textContent = L[1].replace('~MB', String(Math.round((PCK_SIZE + GZ_SIZE) / 1048576)));
+  start();
+
+  fullscreenButton.addEventListener('click', () => {
+    const request = document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen();
+    Promise.resolve(request).catch(() => { fullscreenButton.hidden = true; });
+    canvas.focus();
+  });
+})();
+</script>
+
+</body></html>
